@@ -1,4 +1,5 @@
 import { parse, step, fromStep, midi, pc, isAwkward, noteKey } from './music.js';
+import { t } from './i18n.js';
 
 export const WORLDS = [
   { id: 1, name: 'Valle de Sol', emoji: '🌱', color: '#22a06b', desc: 'Clave de sol · notas sueltas' },
@@ -62,6 +63,62 @@ export const LEVELS = [
   L({ id: 33, world: 6, title: 'Acorde con bajo', desc: 'Tríada en la derecha y su bajo en la izquierda.', clef: 'grand', kind: 'chordBass', quality: 'diatonic', rh: ['C4', 'C6'], lh: ['C2', 'C4'], time: 14 }),
   L({ id: 34, world: 6, title: 'El Gran Maestro', desc: 'Jefe final: acordes alterados e invertidos con bajo.', clef: 'grand', kind: 'chordBass', quality: 'majmin', acc: 'both', inversions: true, rh: ['C4', 'C6'], lh: ['C2', 'C4'], time: 12, count: 15, boss: true }),
 ];
+
+// Textos en inglés: [nombre/título, descripción]
+const EN_WORLDS = {
+  1: ['Treble Valley', 'Treble clef · single notes'],
+  2: ['Bass Forest', 'Bass clef · left hand'],
+  3: ['Bridge of Clefs', 'Grand staff · both hands'],
+  4: ['Accidental Mountains', 'Sharps and flats'],
+  5: ['River of Two Notes', 'Intervals and both hands at once'],
+  6: ['Chord Castle', 'Triads, inversions and bass notes'],
+};
+
+const EN_LEVELS = {
+  1: ['First steps', 'C, D and E around middle C.'],
+  2: ['Five fingers', 'From C to G: the five-finger position.'],
+  3: ['The first octave', 'Every note from C4 to C5.'],
+  4: ['The lines', 'E, G, B, D, F: the five lines.'],
+  5: ['The spaces', 'F, A, C, E: the four spaces.'],
+  6: ['Full staff', 'Any note between D4 and G5.'],
+  7: ['Ledger lines', 'Notes above and below the staff.'],
+  8: ['Treble Guardian', 'Final boss: the whole treble clef, faster.'],
+  9: ['First low notes', 'From C3 to G3 in bass clef.'],
+  10: ['Bass lines', 'G, B, D, F, A: the lines.'],
+  11: ['Bass spaces', 'A, C, E, G: the spaces.'],
+  12: ['Full bass clef', 'Any note between F2 and B3.'],
+  13: ['Deep lows', 'With ledger lines: from C2 to E4.'],
+  14: ['Bass Guardian', 'Final boss: the whole bass clef, faster.'],
+  15: ['Two staves', 'Single notes in treble or bass clef.'],
+  16: ['Middle C', 'Notes around middle C in both clefs.'],
+  17: ['The whole keyboard', 'From C2 to C6 across both clefs.'],
+  18: ['Bridge Guardian', 'Final boss: grand staff at full speed.'],
+  19: ['Sharps', 'Sharps (♯) appear in treble clef.'],
+  20: ['Flats', 'Flats (♭) appear in treble clef.'],
+  21: ['Bass accidentals', 'Sharps and flats in bass clef.'],
+  22: ['Accidental mix', 'Accidentals on the grand staff.'],
+  23: ['Summit Guardian', 'Final boss: accidentals everywhere.'],
+  24: ['Treble intervals', 'Two notes at once in treble clef.'],
+  25: ['Bass intervals', 'Two notes at once in bass clef.'],
+  26: ['One note per hand', 'Right and left hand together.'],
+  27: ['Altered hands', 'Both hands with sharps and flats.'],
+  28: ['River Guardian', 'Final boss: intervals and both hands mixed.'],
+  29: ['Treble triads', 'Three-note chords in root position.'],
+  30: ['Bass triads', 'Three-note chords for the left hand.'],
+  31: ['Inversions', 'Triads change position.'],
+  32: ['Major and minor', 'Major and minor triads with accidentals.'],
+  33: ['Chord with bass', 'Triad in the right hand, its bass in the left.'],
+  34: ['The Grand Master', 'Final boss: altered, inverted chords with bass.'],
+};
+
+for (const w of WORLDS) {
+  w.name = { es: w.name, en: EN_WORLDS[w.id][0] };
+  w.desc = { es: w.desc, en: EN_WORLDS[w.id][1] };
+}
+for (const l of LEVELS) {
+  l.title = { es: l.title, en: EN_LEVELS[l.id][0] };
+  l.desc = { es: l.desc, en: EN_LEVELS[l.id][1] };
+}
 
 export const levelIndex = (id) => LEVELS.findIndex((l) => l.id === id);
 
@@ -180,17 +237,5 @@ export function generate(level, prevKey = null) {
   return q;
 }
 
-export function kindLabel(level) {
-  return {
-    single: 'Notas sueltas',
-    interval: 'Dos notas',
-    split: 'Una nota por mano',
-    triad: 'Acordes',
-    chordBass: 'Acorde + bajo',
-    mix: 'Mezcla de dos notas',
-  }[level.kind];
-}
-
-export function clefLabel(level) {
-  return { treble: 'Clave de sol', bass: 'Clave de fa', grand: 'Gran pentagrama' }[level.clef];
-}
+export const kindLabel = (level) => t(`kind_${level.kind}`);
+export const clefLabel = (level) => t(`clef_${level.clef}`);

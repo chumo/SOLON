@@ -5,6 +5,7 @@ import { noteName, step } from './music.js';
 import * as audio from './audio.js';
 import * as midi from './midi.js';
 import { modal } from './ui.js';
+import { t, tr, num } from './i18n.js';
 
 const HEARTS = 3;
 const multiplier = (streak) => (streak >= 20 ? 3 : streak >= 10 ? 2 : streak >= 5 ? 1.5 : 1);
@@ -21,9 +22,9 @@ export function startGame(root, level, user, { onExit, onFinish }) {
   root.innerHTML = `
     <div class="game" style="--wc:var(--w${level.world})">
       <header class="game-top">
-        <button class="icon-btn" data-act="exit" aria-label="Salir del nivel">✕</button>
+        <button class="icon-btn" data-act="exit" aria-label="${t('exitLevel')}">✕</button>
         <div class="progress" aria-hidden="true"><i></i></div>
-        <div class="hearts" aria-label="Vidas"></div>
+        <div class="hearts" aria-label="${t('lives_')}"></div>
         <div class="score"><b>0</b><small class="mult"></small></div>
       </header>
       <div class="timer" aria-hidden="true"><i></i></div>
@@ -47,13 +48,14 @@ export function startGame(root, level, user, { onExit, onFinish }) {
   $('[data-act="exit"]').addEventListener('click', askExit);
   document.addEventListener('visibilitychange', onVisibility);
   const onKey = (e) => {
-    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) askExit();
+    // Diferido: si el diálogo se abre durante este keydown, el propio Esc lo cerraría al instante.
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setTimeout(askExit);
   };
   window.addEventListener('keydown', onKey);
 
   renderHearts();
   drawStaff([]);
-  els.hint.textContent = `${level.title} · ¡Prepárate!`;
+  els.hint.textContent = t('getReady', { title: tr(level.title) });
   later(ask, 900);
 
   /* ---------- flujo ---------- */
@@ -140,11 +142,11 @@ export function startGame(root, level, user, { onExit, onFinish }) {
   async function askExit() {
     pause();
     const v = await modal({
-      title: '¿Salir del nivel?',
-      body: '<p>Perderás la puntuación de esta partida.</p>',
+      title: t('exitQ'),
+      body: `<p>${t('exitBody')}</p>`,
       buttons: [
-        { label: 'Seguir jugando', value: 'stay', cls: 'primary', autofocus: true },
-        { label: 'Salir', value: 'exit', cls: 'ghost' },
+        { label: t('keepPlaying'), value: 'stay', cls: 'primary', autofocus: true },
+        { label: t('exit'), value: 'exit', cls: 'ghost' },
       ],
     });
     if (v === 'exit') {
@@ -215,7 +217,7 @@ export function startGame(root, level, user, { onExit, onFinish }) {
 
     st.q.pcs.forEach((p) => pad.mark(p, 'ok'));
     els.paper.classList.add('ok');
-    els.score.textContent = st.score.toLocaleString('es');
+    els.score.textContent = num(st.score);
     els.mult.textContent = mult > 1 ? `×${mult}` : '';
     els.hint.innerHTML = `<span class="good">✓ ${names()}</span>${st.streak >= 3 ? ` <span class="streak">🔥 ${st.streak}</span>` : ''}`;
     floatPoints(`+${pts}`);
@@ -234,8 +236,8 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     badPcs.forEach((p) => pad.mark(p, 'bad'));
     st.q.pcs.forEach((p) => pad.mark(p, 'ok'));
     els.paper.classList.add('bad');
-    const prefix = reason === 'timeout' ? '⏱ ¡Tiempo!' : reason === 'octave' ? '↕ Octava incorrecta.' : '✗';
-    els.hint.innerHTML = `<span class="bad">${prefix} Era: <b>${names()}</b></span>`;
+    const prefix = reason === 'timeout' ? t('timeout') : reason === 'octave' ? t('wrongOctave') : '✗';
+    els.hint.innerHTML = `<span class="bad">${prefix} ${t('itWas')} <b>${names()}</b></span>`;
     audio.error();
     if (cfg.sound) audio.playMidi(st.q.midis, 1, 0.35);
     later(() => (st.hearts <= 0 ? finish(false) : next()), 1900);
@@ -251,28 +253,28 @@ export function startGame(root, level, user, { onExit, onFinish }) {
         .map((n) => noteName(n, cfg.notation))
         .join(' · ');
     const staves = new Set(st.q.notes.map((n) => n.staff));
-    return staves.size > 1 ? `${list('treble')} <small>(der.)</small> + ${list('bass')} <small>(izq.)</small>` : list();
+    return staves.size > 1 ? `${list('treble')} <small>(${t('right')})</small> + ${list('bass')} <small>(${t('left')})</small>` : list();
   }
 
   function drawStaff(notes, animate = false) {
-    els.staff.innerHTML = renderStaff(level.clef, notes, notes.length ? 'Nota en el pentagrama' : 'Pentagrama vacío');
+    els.staff.innerHTML = renderStaff(level.clef, notes, notes.length ? t('staffAria') : t('emptyStaff'));
     if (animate) els.staff.querySelector('.notes')?.classList.add('enter');
   }
 
   function updateHint() {
     const n = st.q.pcs.size;
     if (n === 1) {
-      els.hint.textContent = st.q.notes.length > 1 ? 'Toca la nota' : '¿Qué nota es?';
+      els.hint.textContent = st.q.notes.length > 1 ? t('playNote') : t('whichNote');
       return;
     }
     const done = st.usedMidi ? st.matched.size : st.selected.size;
     const need = st.usedMidi && cfg.strictOctave ? new Set(st.q.midis).size : n;
-    els.hint.innerHTML = `Toca las <b>${need}</b> notas <span class="dots">${'●'.repeat(Math.min(done, need))}${'○'.repeat(Math.max(0, need - done))}</span>`;
+    els.hint.innerHTML = `${t('playNotes', { n: need })} <span class="dots">${'●'.repeat(Math.min(done, need))}${'○'.repeat(Math.max(0, need - done))}</span>`;
   }
 
   function renderHearts(lost = false) {
     els.hearts.innerHTML = Array.from({ length: HEARTS }, (_, i) => `<span class="${i < st.hearts ? 'on' : 'off'} ${lost && i === st.hearts ? 'lost' : ''}">♥</span>`).join('');
-    els.hearts.setAttribute('aria-label', `${st.hearts} vidas`);
+    els.hearts.setAttribute('aria-label', t('livesN', { n: st.hearts }));
   }
 
   function floatPoints(text) {

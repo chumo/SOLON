@@ -15,6 +15,7 @@ Para usarla en móvil/tableta, publícala en cualquier hosting estático con HTT
 
 ## Cómo funciona
 
+- **Idiomas**: español e inglés, con el interruptor ES · EN de la pantalla de jugadores, del mapa o de Ajustes (se recuerda en el navegador; por defecto, el idioma del sistema).
 - **Jugadores**: sin cuentas; cada jugador tiene su progreso en `localStorage` (clave `solon:v1`).
 - **Mapa**: 6 mundos y 34 niveles (clave de sol → clave de fa → gran pentagrama → alteraciones → dos notas / dos manos → acordes con inversiones y bajo). Cada mundo termina con un jefe.
 - **Partida**: tiempo límite por imagen, 3 vidas, estrellas = vidas restantes, puntos con bonus de rapidez y multiplicador por racha, XP, rangos, logros y racha diaria.
@@ -33,6 +34,7 @@ js/pad.js       teclado táctil
 js/midi.js      Web MIDI · js/audio.js  sonido (Web Audio)
 js/storage.js   persistencia, exportación e importación
 js/progress.js  XP, rangos, logros, desbloqueos
+js/i18n.js      textos en español e inglés
 ```
 
 Las claves de sol y fa son trazados de dominio público de Wikimedia Commons.

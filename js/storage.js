@@ -54,8 +54,8 @@ export function setCurrent(id) {
   save();
 }
 
-export function createUser(name, avatar) {
-  const u = normalizeUser({ id: newId(), name, avatar });
+export function createUser(name, avatar, settings = {}) {
+  const u = normalizeUser({ id: newId(), name, avatar, settings });
   db.users[u.id] = u;
   save();
   return u;
@@ -95,24 +95,24 @@ function fromBase64(b64) {
 
 export const exportCode = (user) => `SL1:${toBase64(exportPayload(user))}`;
 
-/** Acepta el contenido de un archivo .json o un código «SL1:…». Lanza un error si no es válido. */
+/** Acepta el contenido de un archivo .json o un código «SL1:…». Lanza un Error cuyo mensaje es una clave de i18n. */
 export function parseImport(text) {
   let raw = String(text || '').trim();
-  if (!raw) throw new Error('No hay datos que importar.');
+  if (!raw) throw new Error('errEmpty');
   if (!raw.startsWith('{')) {
     try {
       raw = fromBase64(raw.replace(/^(SL1|NV1):/, '').replace(/\s+/g, ''));
     } catch {
-      throw new Error('El código no es válido.');
+      throw new Error('errCode');
     }
   }
   let data;
   try {
     data = JSON.parse(raw);
   } catch {
-    throw new Error('Los datos no son válidos. Revisa el archivo o el código.');
+    throw new Error('errData');
   }
-  if (![APP, 'notaventura'].includes(data?.app) || !data.user?.id) throw new Error('Estos datos no son de Solon.');
+  if (![APP, 'notaventura'].includes(data?.app) || !data.user?.id) throw new Error('errApp');
   return normalizeUser(data.user);
 }
 
@@ -133,10 +133,10 @@ function mergeUsers(a, b) {
 }
 
 /** mode: 'merge' | 'replace' | 'copy' */
-export function importUser(user, mode = 'replace') {
+export function importUser(user, mode = 'replace', copySuffix = '(copia)') {
   const existing = db.users[user.id];
   let result;
-  if (mode === 'copy' && existing) result = normalizeUser({ ...user, id: newId(), name: `${user.name} (copia)`, createdAt: Date.now() });
+  if (mode === 'copy' && existing) result = normalizeUser({ ...user, id: newId(), name: `${user.name} ${copySuffix}`, createdAt: Date.now() });
   else if (mode === 'merge' && existing) result = mergeUsers(existing, user);
   else result = normalizeUser(user);
   db.users[result.id] = result;

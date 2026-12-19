@@ -1,15 +1,17 @@
 import { LEVELS, WORLDS } from './levels.js';
 import { save } from './storage.js';
 
+const T = (es, en) => ({ es, en });
+
 export const RANKS = [
-  { min: 0, name: 'Novato', icon: '🥚' },
-  { min: 200, name: 'Aprendiz', icon: '🐣' },
-  { min: 600, name: 'Lector', icon: '📖' },
-  { min: 1500, name: 'Músico', icon: '🎵' },
-  { min: 3000, name: 'Intérprete', icon: '🎹' },
-  { min: 6000, name: 'Virtuoso', icon: '🎼' },
-  { min: 10000, name: 'Maestro', icon: '🎩' },
-  { min: 20000, name: 'Leyenda', icon: '🌟' },
+  { min: 0, name: T('Novato', 'Rookie'), icon: '🥚' },
+  { min: 200, name: T('Aprendiz', 'Apprentice'), icon: '🐣' },
+  { min: 600, name: T('Lector', 'Reader'), icon: '📖' },
+  { min: 1500, name: T('Músico', 'Musician'), icon: '🎵' },
+  { min: 3000, name: T('Intérprete', 'Performer'), icon: '🎹' },
+  { min: 6000, name: T('Virtuoso', 'Virtuoso'), icon: '🎼' },
+  { min: 10000, name: T('Maestro', 'Maestro'), icon: '🎩' },
+  { min: 20000, name: T('Leyenda', 'Legend'), icon: '🌟' },
 ];
 
 export function rankFor(xp) {
@@ -21,17 +23,17 @@ export function rankFor(xp) {
 const worldDone = (u, w) => LEVELS.filter((l) => l.world === w).every((l) => (u.levels[l.id]?.stars || 0) > 0);
 
 export const ACHIEVEMENTS = [
-  { id: 'first', icon: '🎉', name: 'Primera victoria', desc: 'Supera tu primer nivel.', test: (u) => Object.values(u.levels).some((l) => l.stars > 0) },
-  { id: 'perfect', icon: '💎', name: 'Perfección', desc: 'Consigue 3 estrellas en un nivel.', test: (u) => Object.values(u.levels).some((l) => l.stars === 3) },
-  { id: 'streak10', icon: '🔥', name: 'En racha', desc: 'Acierta 10 seguidas.', test: (u) => u.stats.bestStreak >= 10 },
-  { id: 'streak25', icon: '☄️', name: 'Imparable', desc: 'Acierta 25 seguidas.', test: (u) => u.stats.bestStreak >= 25 },
-  { id: 'fast', icon: '⚡', name: 'Relámpago', desc: 'Responde en menos de 1 segundo.', test: (u, r) => r?.fastest < 1000 },
-  { id: 'midi', icon: '🎹', name: 'Conectado', desc: 'Responde con un teclado MIDI.', test: (u) => u.stats.midiUsed },
-  { id: 'daily3', icon: '📅', name: 'Constancia', desc: 'Juega 3 días seguidos.', test: (u) => u.daily.streak >= 3 },
-  { id: 'daily7', icon: '🗓️', name: 'Disciplina', desc: 'Juega 7 días seguidos.', test: (u) => u.daily.streak >= 7 },
-  { id: 'notes500', icon: '🎯', name: 'Lector incansable', desc: 'Acierta 500 imágenes en total.', test: (u) => u.stats.correct >= 500 },
-  ...WORLDS.map((w) => ({ id: `world${w.id}`, icon: w.emoji, name: w.name, desc: `Completa el mundo ${w.id}.`, test: (u) => worldDone(u, w.id) })),
-  { id: 'allstars', icon: '👑', name: 'Coronado', desc: 'Consigue 3 estrellas en todos los niveles.', test: (u) => LEVELS.every((l) => u.levels[l.id]?.stars === 3) },
+  { id: 'first', icon: '🎉', name: T('Primera victoria', 'First win'), desc: T('Supera tu primer nivel.', 'Clear your first level.'), test: (u) => Object.values(u.levels).some((l) => l.stars > 0) },
+  { id: 'perfect', icon: '💎', name: T('Perfección', 'Perfection'), desc: T('Consigue 3 estrellas en un nivel.', 'Get 3 stars on a level.'), test: (u) => Object.values(u.levels).some((l) => l.stars === 3) },
+  { id: 'streak10', icon: '🔥', name: T('En racha', 'On fire'), desc: T('Acierta 10 seguidas.', 'Get 10 right in a row.'), test: (u) => u.stats.bestStreak >= 10 },
+  { id: 'streak25', icon: '☄️', name: T('Imparable', 'Unstoppable'), desc: T('Acierta 25 seguidas.', 'Get 25 right in a row.'), test: (u) => u.stats.bestStreak >= 25 },
+  { id: 'fast', icon: '⚡', name: T('Relámpago', 'Lightning'), desc: T('Responde en menos de 1 segundo.', 'Answer in under 1 second.'), test: (u, r) => r?.fastest < 1000 },
+  { id: 'midi', icon: '🎹', name: T('Conectado', 'Plugged in'), desc: T('Responde con un teclado MIDI.', 'Answer with a MIDI keyboard.'), test: (u) => u.stats.midiUsed },
+  { id: 'daily3', icon: '📅', name: T('Constancia', 'Consistency'), desc: T('Juega 3 días seguidos.', 'Play 3 days in a row.'), test: (u) => u.daily.streak >= 3 },
+  { id: 'daily7', icon: '🗓️', name: T('Disciplina', 'Discipline'), desc: T('Juega 7 días seguidos.', 'Play 7 days in a row.'), test: (u) => u.daily.streak >= 7 },
+  { id: 'notes500', icon: '🎯', name: T('Lector incansable', 'Tireless reader'), desc: T('Acierta 500 imágenes en total.', 'Get 500 images right in total.'), test: (u) => u.stats.correct >= 500 },
+  ...WORLDS.map((w) => ({ id: `world${w.id}`, icon: w.emoji, name: w.name, desc: T(`Completa el mundo ${w.id}.`, `Complete world ${w.id}.`), test: (u) => worldDone(u, w.id) })),
+  { id: 'allstars', icon: '👑', name: T('Coronado', 'Crowned'), desc: T('Consigue 3 estrellas en todos los niveles.', 'Get 3 stars on every level.'), test: (u) => LEVELS.every((l) => u.levels[l.id]?.stars === 3) },
 ];
 
 export const starsOf = (u, id) => u.levels[id]?.stars || 0;
