@@ -1,0 +1,40 @@
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+Icon?
+
+# Dropbox
+.dropbox
+.dropbox.attr
+*.paper
+
+# Editores
+.vscode/
+.idea/
+*.swp
+*~
+
+# Node / herramientas
+node_modules/
+npm-debug.log*
+.npm/
+.cache/
+
+# Python (uv)
+.venv/
+__pycache__/
+
+# Entornos y secretos
+.env
+.env.*
+
+# Artefactos de pruebas
+.playwright-mcp/
+playwright-report/
+test-results/
+coverage/
+
+# Builds
+dist/
+build/
