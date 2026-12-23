@@ -1318,6 +1318,24 @@ html.in-game body {
   margin: 0 auto;
 }
 
+.mic-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.mic-controls p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.mic-controls button[aria-pressed="true"] {
+  background: #e6defe;
+}
+
 .keys {
   position: relative;
   display: grid;
@@ -1429,7 +1447,7 @@ html.in-game body {
     align-self: center;
   }
   .keys {
-    height: min(64dvh, 260px);
+    height: min(58dvh, 260px);
   }
 }
 

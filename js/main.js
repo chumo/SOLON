@@ -414,11 +414,11 @@ function settingsDialog() {
         </label>
         <label class="row">${t('sound')} <input type="checkbox" class="toggle" name="sound" ${s.sound ? 'checked' : ''}></label>
         <label class="row">${t('keyLabels')} <input type="checkbox" class="toggle" name="labels" ${s.labels ? 'checked' : ''}></label>
+        <label class="row">${t('strictOctave')} <input type="checkbox" class="toggle" name="strictOctave" ${s.strictOctave ? 'checked' : ''}></label>
       </section>
       <section>
         <h2>${t('midiKeyboard')}</h2>
         <p class="midi-status">${t('checking')}</p>
-        <label class="row">${t('strictOctave')} <input type="checkbox" class="toggle" name="strictOctave" ${s.strictOctave ? 'checked' : ''}></label>
         <button type="button" class="btn ghost small" data-act="midi">${t('connectMidi')}</button>
       </section>
       <section>

@@ -4,6 +4,7 @@ import { createPad } from './pad.js';
 import { noteName, step } from './music.js';
 import * as audio from './audio.js';
 import * as midi from './midi.js';
+import * as microphone from './microphone.js';
 import { modal } from './ui.js';
 import { t, tr, num } from './i18n.js';
 
@@ -17,7 +18,10 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     idx: 0, hearts: HEARTS, score: 0, streak: 0, bestStreak: 0, correct: 0, wrong: 0,
     q: null, prevKey: null, locked: true, qStart: 0, deadline: 0, pausedRem: null,
     fastest: Infinity, usedMidi: false, selected: new Set(), matched: new Set(), raf: 0, timers: [],
+    exitOpen: false,
   };
+  let mic = null;
+  let micPending = false;
 
   root.innerHTML = `
     <div class="game" style="--wc:var(--w${level.world})">
@@ -32,7 +36,15 @@ export function startGame(root, level, user, { onExit, onFinish }) {
         <div class="paper"><div class="staff-wrap"></div><div class="float-layer"></div></div>
         <p class="hint" aria-live="polite"></p>
       </main>
-      <footer class="pad-wrap"><div class="pad-host"></div></footer>
+      <footer class="pad-wrap">
+        <div class="mic-controls">
+          <button type="button" class="btn ghost small" data-act="mic" aria-pressed="false" aria-describedby="mic-status" ${microphone.supported ? '' : 'disabled'}>
+            <span aria-hidden="true">🎙</span> ${t('microphone')}
+          </button>
+          <p id="mic-status" role="status">${t(microphone.supported ? 'micOff' : window.isSecureContext ? 'micUnsupported' : 'micInsecure')}</p>
+        </div>
+        <div class="pad-host"></div>
+      </footer>
     </div>`;
 
   const $ = (s) => root.querySelector(s);
@@ -42,11 +54,15 @@ export function startGame(root, level, user, { onExit, onFinish }) {
   };
 
   const pad = createPad($('.pad-host'), { onPress: onPad, notation: cfg.notation, labels: cfg.labels });
-  const offMidi = midi.onNote(onMidi);
+  const offMidi = midi.onNote((note) => onPlayedNote(note, true));
+  const micButton = $('[data-act="mic"]');
+  const micStatus = $('#mic-status');
   const later = (fn, ms) => st.timers.push(setTimeout(fn, ms));
 
+  micButton.addEventListener('click', toggleMic);
   $('[data-act="exit"]').addEventListener('click', askExit);
   document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', onPageHide);
   const onKey = (e) => {
     // Diferido: si el diálogo se abre durante este keydown, el propio Esc lo cerraría al instante.
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setTimeout(askExit);
@@ -73,7 +89,7 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     st.locked = false;
     st.qStart = performance.now();
     st.deadline = st.qStart + total;
-    tick();
+    syncTimer();
   }
 
   function next() {
@@ -85,6 +101,8 @@ export function startGame(root, level, user, { onExit, onFinish }) {
   function finish(completed) {
     stopTimer();
     st.locked = true;
+    micButton.disabled = true;
+    stopMic();
     els.progress.style.width = `${(st.idx / level.count) * 100}%`;
     const answered = st.correct + st.wrong;
     const result = {
@@ -135,12 +153,25 @@ export function startGame(root, level, user, { onExit, onFinish }) {
   }
 
   function onVisibility() {
-    if (document.hidden) pause();
-    else if (!document.querySelector('dialog[open]')) resume();
+    if (document.hidden && mic && !micPending) stopMic();
+    else syncTimer();
+  }
+
+  function onPageHide() {
+    stopMic();
+  }
+
+  function syncTimer() {
+    if (st.locked) return;
+    if (document.hidden || micPending || st.exitOpen) pause();
+    else if (st.pausedRem !== null) resume();
+    else tick();
   }
 
   async function askExit() {
-    pause();
+    if (st.exitOpen || !root.contains(micButton)) return;
+    st.exitOpen = true;
+    syncTimer();
     const v = await modal({
       title: t('exitQ'),
       body: `<p>${t('exitBody')}</p>`,
@@ -152,14 +183,59 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     if (v === 'exit') {
       destroy();
       onExit();
-    } else resume();
+    } else {
+      st.exitOpen = false;
+      syncTimer();
+    }
   }
 
   /* ---------- entrada ---------- */
 
+  async function toggleMic() {
+    if (mic) return stopMic();
+    micPending = true;
+    syncTimer();
+    micButton.setAttribute('aria-pressed', 'true');
+    micStatus.textContent = t('micRequest');
+    const capture = microphone.listen(
+      (note) => onPlayedNote(note, false),
+      () => {
+        if (mic === capture) stopMic('micStopped');
+      },
+    );
+    mic = capture;
+    try {
+      await capture.ready;
+      if (mic !== capture) return;
+      if (document.hidden) return stopMic();
+      micPending = false;
+      micStatus.textContent = t('micListening');
+      if (st.q && !st.locked) updateHint();
+      syncTimer();
+    } catch (err) {
+      if (mic !== capture) return;
+      const message = err.name === 'NotAllowedError' ? 'micDenied'
+        : err.name === 'NotFoundError' ? 'micNotFound' : 'micStopped';
+      stopMic(message);
+    }
+  }
+
+  function stopMic(status = 'micOff') {
+    if (!mic) return;
+    mic.stop();
+    mic = null;
+    micPending = false;
+    micButton.setAttribute('aria-pressed', 'false');
+    micStatus.textContent = t(status);
+    if (st.q && !st.locked) updateHint();
+    syncTimer();
+  }
+
   function onPad(pc) {
-    audio.unlock();
-    if (cfg.sound) audio.playMidi([60 + pc], 0.6);
+    if (!mic) {
+      audio.unlock();
+      if (cfg.sound) audio.playMidi([60 + pc], 0.6);
+    }
     if (st.locked || st.pausedRem !== null) return;
     const target = st.q.pcs;
     if (target.size === 1) return target.has(pc) ? correct() : wrong([pc]);
@@ -170,7 +246,7 @@ export function startGame(root, level, user, { onExit, onFinish }) {
       st.selected.add(pc);
       pad.mark(pc, 'selected');
     }
-    updateHint();
+    updateHint(false);
     if (st.selected.size === target.size) {
       const sel = [...st.selected];
       if (sel.every((p) => target.has(p))) correct();
@@ -178,11 +254,12 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     }
   }
 
-  function onMidi(note) {
+  function onPlayedNote(note, fromMidi) {
     const pc = note % 12;
-    pad.flash(pc);
-    if (st.locked || st.pausedRem !== null) return;
-    st.usedMidi = true;
+    const acceptingNotes = !st.locked && st.pausedRem === null;
+    if (fromMidi || acceptingNotes) pad.flash(pc);
+    if (!acceptingNotes) return;
+    if (fromMidi) st.usedMidi = true;
     const q = st.q;
     if (cfg.strictOctave) {
       if (!q.midis.includes(note)) {
@@ -196,12 +273,12 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     pad.mark(pc, 'selected');
     const need = cfg.strictOctave ? new Set(q.midis).size : q.pcs.size;
     if (st.matched.size >= need) correct(true);
-    else updateHint();
+    else updateHint(true);
   }
 
   /* ---------- evaluación ---------- */
 
-  function correct(fromMidi = false) {
+  function correct(fromInstrument = false) {
     st.locked = true;
     stopTimer();
     const elapsed = performance.now() - st.qStart;
@@ -221,7 +298,7 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     els.mult.textContent = mult > 1 ? `×${mult}` : '';
     els.hint.innerHTML = `<span class="good">✓ ${names()}</span>${st.streak >= 3 ? ` <span class="streak">🔥 ${st.streak}</span>` : ''}`;
     floatPoints(`+${pts}`);
-    if (cfg.sound && !fromMidi) audio.playMidi(st.q.midis, 0.9);
+    if (cfg.sound && !fromInstrument && !mic) audio.playMidi(st.q.midis, 0.9);
     later(next, n > 1 ? 800 : 600);
   }
 
@@ -238,8 +315,10 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     els.paper.classList.add('bad');
     const prefix = reason === 'timeout' ? t('timeout') : reason === 'octave' ? t('wrongOctave') : '✗';
     els.hint.innerHTML = `<span class="bad">${prefix} ${t('itWas')} <b>${names()}</b></span>`;
-    audio.error();
-    if (cfg.sound) audio.playMidi(st.q.midis, 1, 0.35);
+    if (!mic) {
+      audio.error();
+      if (cfg.sound) audio.playMidi(st.q.midis, 1, 0.35);
+    }
     later(() => (st.hearts <= 0 ? finish(false) : next()), 1900);
   }
 
@@ -261,14 +340,13 @@ export function startGame(root, level, user, { onExit, onFinish }) {
     if (animate) els.staff.querySelector('.notes')?.classList.add('enter');
   }
 
-  function updateHint() {
-    const n = st.q.pcs.size;
-    if (n === 1) {
+  function updateHint(fromInstrument = (mic && !micPending) || st.usedMidi) {
+    const done = fromInstrument ? st.matched.size : st.selected.size;
+    const need = fromInstrument && cfg.strictOctave ? new Set(st.q.midis).size : st.q.pcs.size;
+    if (need === 1) {
       els.hint.textContent = st.q.notes.length > 1 ? t('playNote') : t('whichNote');
       return;
     }
-    const done = st.usedMidi ? st.matched.size : st.selected.size;
-    const need = st.usedMidi && cfg.strictOctave ? new Set(st.q.midis).size : n;
     els.hint.innerHTML = `${t('playNotes', { n: need })} <span class="dots">${'●'.repeat(Math.min(done, need))}${'○'.repeat(Math.max(0, need - done))}</span>`;
   }
 
@@ -286,11 +364,14 @@ export function startGame(root, level, user, { onExit, onFinish }) {
   }
 
   function destroy() {
+    st.locked = true;
+    stopMic();
     stopTimer();
     st.timers.forEach(clearTimeout);
     offMidi();
     pad.destroy();
     document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('keydown', onKey);
   }
 

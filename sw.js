@@ -1,9 +1,9 @@
 // Network-first con caché de respaldo: la app sigue funcionando sin conexión.
-const CACHE = 'solon-v3';
+const CACHE = 'solon-v4';
 const ASSETS = [
   './', 'index.html', 'css/styles.css', 'icon.svg', 'manifest.webmanifest',
   'js/main.js', 'js/game.js', 'js/levels.js', 'js/music.js', 'js/staff.js', 'js/pad.js',
-  'js/audio.js', 'js/midi.js', 'js/storage.js', 'js/progress.js', 'js/ui.js', 'js/i18n.js',
+  'js/audio.js', 'js/midi.js', 'js/microphone.js', 'js/storage.js', 'js/progress.js', 'js/ui.js', 'js/i18n.js',
 ];
 
 self.addEventListener('install', (e) => {
