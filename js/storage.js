@@ -3,7 +3,7 @@ const APP = 'solon';
 
 export const DEFAULT_SETTINGS = { notation: 'latin', sound: true, labels: true, strictOctave: true };
 
-const blank = () => ({ version: 1, currentUserId: null, users: {} });
+const blank = () => ({ version: 1, currentUserId: null, guestId: null, users: {} });
 
 function load() {
   try {
@@ -48,6 +48,8 @@ const newId = () => `u_${Date.now().toString(36)}${Math.random().toString(36).sl
 export const listUsers = () => Object.values(db.users).sort((a, b) => a.createdAt - b.createdAt);
 export const getUser = (id) => db.users[id] || null;
 export const currentUser = () => getUser(db.currentUserId);
+export const guestUser = () => getUser(db.guestId);
+export const isGuest = (user) => !!user && user.id === db.guestId;
 
 export function setCurrent(id) {
   db.currentUserId = id;
@@ -61,9 +63,21 @@ export function createUser(name, avatar, settings = {}) {
   return u;
 }
 
+export function selectGuest(name, settings) {
+  let guest = guestUser();
+  if (!guest) {
+    guest = normalizeUser({ name, avatar: '🎵', settings });
+    db.users[guest.id] = guest;
+    db.guestId = guest.id;
+  }
+  setCurrent(guest.id);
+  return guest;
+}
+
 export function deleteUser(id) {
   delete db.users[id];
   if (db.currentUserId === id) db.currentUserId = null;
+  if (db.guestId === id) db.guestId = null;
   save();
 }
 

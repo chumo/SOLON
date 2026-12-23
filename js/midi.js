@@ -37,6 +37,17 @@ function refresh() {
   emit();
 }
 
+// La entrada directa a una partida no interrumpe al jugador para pedir permiso.
+export async function restoreAccess() {
+  if (!status.supported || pending) return;
+  try {
+    const permission = await navigator.permissions.query({ name: 'midi', sysex: false });
+    if (permission.state === 'granted') return init();
+  } catch {
+    // Los navegadores sin consulta de permisos MIDI permiten activarlo desde Ajustes.
+  }
+}
+
 export function init() {
   if (!status.supported) return Promise.resolve(status);
   if (pending) return pending;

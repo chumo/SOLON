@@ -1,6 +1,7 @@
 import * as db from './storage.js';
 import { LEVELS, WORLDS, levelIndex, kindLabel, clefLabel } from './levels.js';
 import { renderStaff } from './staff.js';
+import { noteName, parse } from './music.js';
 import { startGame } from './game.js';
 import * as P from './progress.js';
 import * as midi from './midi.js';
@@ -21,6 +22,9 @@ function go(fn, ...args) {
 }
 
 const user = () => db.currentUser();
+const defaultNotation = () => getLang() === 'es' ? 'latin' : 'english';
+const playerName = (u) => !u || db.isGuest(u) ? t('guest') : u.name;
+const selectGuest = () => db.selectGuest(t('guest'), { notation: defaultNotation() });
 
 /** Conecta los botones ES/EN de un contenedor; `rerender` vuelve a pintar la pantalla actual. */
 function bindLangSwitch(root, rerender) {
@@ -34,24 +38,85 @@ function bindLangSwitch(root, rerender) {
   );
 }
 
-/* ================= Jugadores ================= */
+/* ================= Inicio y jugadores ================= */
 
-function usersScreen() {
-  const users = db.listUsers();
+function homeScreen() {
+  const u = user() ?? db.guestUser();
+  const example = { ...parse('G4'), staff: 'treble' };
+  const answer = noteName(example, u?.settings.notation ?? defaultNotation());
   app.innerHTML = `
-    <div class="screen users-screen">
-      <div class="corner">${langSwitchHtml()}</div>
-      <div class="brand">
-        <div class="logo" aria-hidden="true">${renderStaff('treble', [{ letter: 4, octave: 4, acc: 0, staff: 'treble' }])}</div>
-        <h1>Sol<span>on</span></h1>
-        <p>${t('tagline')}</p>
+    <div class="screen home-screen">
+      <header class="home-header">
+        <div class="home-brand"><img src="icon.svg" width="36" height="36" alt=""> Solon</div>
+        <button type="button" class="btn ghost home-profile" data-act="users" aria-label="${t('switchPlayer')}: ${esc(playerName(u))}">
+          <span aria-hidden="true">${esc(u?.avatar ?? '🎵')}</span><span class="nm">${esc(playerName(u))}</span>
+        </button>
+        ${langSwitchHtml()}
+      </header>
+      <main class="home-hero" aria-labelledby="home-title">
+        <div class="home-copy">
+          <h1 id="home-title">${t('homeTitle')} <em>${t('homeEmphasis')}</em></h1>
+          <p>${t('homeIntro')}</p>
+        </div>
+        <figure class="home-example">
+          <figcaption class="example-label">${t('exampleLabel')}</figcaption>
+          <p>${t('whichNote')}</p>
+          <div class="example-staff">${renderStaff('treble', [example], t('staffAria'))}</div>
+          <p class="example-answer">${t('exampleAnswer', { note: answer })}</p>
+        </figure>
+        <div class="home-actions">
+          <div class="home-play-actions">
+            <button type="button" class="btn primary" data-act="start">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2v12l10-6z"/></svg>
+              ${t(u?.stats.played ? 'continuePlaying' : 'startPlaying')}
+            </button>
+            <button type="button" class="btn ghost" data-act="map">${t('viewMap')}</button>
+          </div>
+          ${!u || db.isGuest(u) ? `<div class="home-guest">
+            <p>${t('guestProgress')}</p>
+            <button type="button" class="btn ghost small" data-act="new">${t('createProfile')}</button>
+          </div>` : ''}
+        </div>
+      </main>
+    </div>`;
+
+  app.querySelector('[data-act="start"]').addEventListener('click', () => {
+    const player = user() ?? selectGuest();
+    audio.unlock();
+    midi.restoreAccess();
+    go(playLevel, LEVELS[P.currentIndex(player)]);
+  });
+  app.querySelector('[data-act="map"]').addEventListener('click', () => {
+    if (!user()) selectGuest();
+    go(mapScreen);
+  });
+  app.querySelector('[data-act="users"]').addEventListener('click', () => go(usersScreen, homeScreen));
+  app.querySelector('[data-act="new"]')?.addEventListener('click', () => newUserDialog(homeScreen));
+  bindLangSwitch(app, () => {
+    go(homeScreen);
+    app.querySelector(`[data-lang="${getLang()}"]`).focus();
+  });
+}
+
+function usersScreen(returnTo = homeScreen) {
+  const guest = db.guestUser();
+  const users = db.listUsers().filter((u) => !db.isGuest(u));
+  app.innerHTML = `
+    <main class="screen users-screen">
+      <div class="profiles-header">
+        <button type="button" class="btn ghost small" data-act="back">← ${t(returnTo === mapScreen ? 'map' : 'home')}</button>
+        ${langSwitchHtml()}
       </div>
-      <h2>${t('whoPlays')}</h2>
+      <h1>${t('whoPlays')}</h1>
       <div class="user-grid">
+        <button type="button" class="user-card" data-act="guest">
+          <span class="av">🎵</span><span class="nm">${t('guest')}</span>
+          ${guest ? `<span class="meta">⭐ ${P.totalStars(guest)}</span>` : ''}
+        </button>
         ${users
           .map((u) => {
             const r = P.rankFor(u.xp);
-            return `<button class="user-card" data-id="${u.id}">
+            return `<button type="button" class="user-card" data-id="${esc(u.id)}">
               <span class="av">${esc(u.avatar)}</span>
               <span class="nm">${esc(u.name)}</span>
               <span class="meta">⭐ ${P.totalStars(u)} · ${r.icon} ${tr(r.name)}</span>
@@ -61,21 +126,26 @@ function usersScreen() {
         <button class="user-card add" data-act="new"><span class="av">＋</span><span class="nm">${t('newPlayer')}</span><span class="meta">${t('noSignup')}</span></button>
       </div>
       <button class="btn ghost small" data-act="import">${t('importOther')}</button>
-    </div>`;
+    </main>`;
 
+  app.querySelector('[data-act="back"]').addEventListener('click', () => go(returnTo));
+  app.querySelector('[data-act="guest"]').addEventListener('click', () => {
+    selectGuest();
+    go(returnTo);
+  });
   app.querySelectorAll('.user-card[data-id]').forEach((b) =>
     b.addEventListener('click', () => {
       audio.unlock();
       db.setCurrent(b.dataset.id);
-      go(mapScreen);
+      go(returnTo);
     }),
   );
-  app.querySelector('[data-act="new"]').addEventListener('click', newUserDialog);
+  app.querySelector('[data-act="new"]').addEventListener('click', () => newUserDialog(returnTo));
   app.querySelector('[data-act="import"]').addEventListener('click', importDialog);
-  bindLangSwitch(app, () => go(usersScreen));
+  bindLangSwitch(app, () => go(usersScreen, returnTo));
 }
 
-async function newUserDialog() {
+async function newUserDialog(returnTo) {
   let name = '';
   let avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   const v = await modal({
@@ -111,10 +181,10 @@ async function newUserDialog() {
     },
   });
   if (v !== 'ok') return;
-  const u = db.createUser(name, avatar, { notation: getLang() === 'es' ? 'latin' : 'english' });
+  const u = db.createUser(name, avatar, { notation: defaultNotation() });
   db.setCurrent(u.id);
   audio.unlock();
-  go(mapScreen);
+  go(returnTo);
   toast(t('hello', { name: esc(u.name) }));
 }
 
@@ -122,7 +192,7 @@ async function newUserDialog() {
 
 function mapScreen({ keepScroll = false } = {}) {
   const u = user();
-  if (!u) return go(usersScreen);
+  if (!u) return go(homeScreen);
   const scrollY = window.scrollY;
   audio.setEnabled(u.settings.sound);
   midi.init();
@@ -134,7 +204,7 @@ function mapScreen({ keepScroll = false } = {}) {
   app.innerHTML = `
     <div class="screen map-screen">
       <header class="topbar">
-        <button class="who" data-act="users" aria-label="${t('switchPlayer')}"><span class="av">${esc(u.avatar)}</span><span class="nm">${esc(u.name)}</span></button>
+        <button class="who" data-act="users" aria-label="${t('switchPlayer')}: ${esc(playerName(u))}"><span class="av">${esc(u.avatar)}</span><span class="nm">${esc(playerName(u))}</span></button>
         <span class="chip" title="${t('stars')}">⭐ ${P.totalStars(u)}</span>
         <span class="chip ${streak ? 'hot' : ''}" title="${t('dayStreak')}">🔥 ${streak}</span>
         <span class="midi-chip chip" hidden title="${t('midiConnected')}">🎹</span>
@@ -153,7 +223,7 @@ function mapScreen({ keepScroll = false } = {}) {
       <p class="map-end">${t('moreWorlds')}</p>
     </div>`;
 
-  app.querySelector('[data-act="users"]').addEventListener('click', () => go(usersScreen));
+  app.querySelector('[data-act="users"]').addEventListener('click', () => go(usersScreen, mapScreen));
   app.querySelector('[data-act="settings"]').addEventListener('click', settingsDialog);
   app.querySelector('[data-act="ach"]').addEventListener('click', achievementsDialog);
   app.querySelectorAll('.node').forEach((n) => n.addEventListener('click', () => levelDialog(Number(n.dataset.level))));
@@ -261,6 +331,7 @@ async function levelDialog(id) {
 
 function playLevel(level) {
   const u = user();
+  audio.setEnabled(u.settings.sound);
   active = startGame(app, level, u, {
     onExit: () => go(mapScreen),
     onFinish: (r) => {
@@ -324,6 +395,7 @@ function achievementsDialog() {
 
 function settingsDialog() {
   const u = user();
+  const name = playerName(u);
   const s = u.settings;
   let offStatus = null;
   let reopen = false;
@@ -350,7 +422,7 @@ function settingsDialog() {
         <button type="button" class="btn ghost small" data-act="midi">${t('connectMidi')}</button>
       </section>
       <section>
-        <h2>${t('progressOf', { name: esc(u.name) })}</h2>
+        <h2>${t('progressOf', { name: esc(name) })}</h2>
         <p class="muted">${t('progressInfo')}</p>
         <div class="btn-row">
           <button type="button" class="btn ghost small" data-act="export">${t('downloadFile')}</button>
@@ -409,7 +481,7 @@ function settingsDialog() {
         d.close();
         const v = await modal({
           title: t('resetQ'),
-          body: `<p>${t('resetBody', { name: esc(u.name) })}</p>`,
+          body: `<p>${t('resetBody', { name: esc(name) })}</p>`,
           buttons: [{ label: t('cancel'), value: 'no', cls: 'primary', autofocus: true }, { label: t('reset'), value: 'yes', cls: 'danger' }],
         });
         if (v === 'yes') {
@@ -422,12 +494,12 @@ function settingsDialog() {
         d.close();
         const v = await modal({
           title: t('deleteQ'),
-          body: `<p>${t('deleteBody', { name: esc(u.name) })}</p>`,
+          body: `<p>${t('deleteBody', { name: esc(name) })}</p>`,
           buttons: [{ label: t('cancel'), value: 'no', cls: 'primary', autofocus: true }, { label: t('delete'), value: 'yes', cls: 'danger' }],
         });
         if (v === 'yes') {
           db.deleteUser(u.id);
-          go(usersScreen);
+          go(homeScreen);
         }
       });
     },
@@ -499,4 +571,4 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 
 document.title = `Solon · ${getLang() === 'es' ? 'Lectura musical' : 'Music reading'}`;
-go(user() ? mapScreen : usersScreen);
+go(homeScreen);
