@@ -157,6 +157,22 @@ button {
   background: rgb(0 0 0 / 0.06);
 }
 
+.coffee-link {
+  border: 1px solid #8c5400;
+  background: var(--gold);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.coffee-link svg {
+  flex: none;
+}
+
+.support-footer {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
 /* ---------- Inicio ---------- */
 
 .home-screen {
@@ -716,8 +732,13 @@ button {
 }
 
 .map-end {
+  margin-top: 16px;
   text-align: center;
   color: var(--muted);
+}
+
+.map-end p {
+  margin: 0 0 12px;
 }
 
 /* ---------- Diálogos ---------- */
@@ -1587,6 +1608,10 @@ html.in-game body {
 
 .res-actions .btn {
   flex: 1 1 100px;
+}
+
+.res-card .support-footer {
+  margin-top: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {

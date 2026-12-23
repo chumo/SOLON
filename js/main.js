@@ -26,6 +26,20 @@ const defaultNotation = () => getLang() === 'es' ? 'latin' : 'english';
 const playerName = (u) => !u || db.isGuest(u) ? t('guest') : u.name;
 const selectGuest = () => db.selectGuest(t('guest'), { notation: defaultNotation() });
 
+function coffeeLinkHtml() {
+  const label = t('buyMeCoffee');
+  return `<a class="btn small coffee-link" href="https://buymeacoffee.com/goodmoodgroup" target="_blank" rel="noopener noreferrer"
+    aria-label="${label} (${t('opensInNewTab')})">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 5.5h8v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2zM10.5 6h1a1.5 1.5 0 0 1 0 3h-1M2 14h10M5.5 3V2m2.5 1V2"/>
+    </svg>
+    ${label}
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 9 9 3M5 3h4v4"/>
+    </svg>
+  </a>`;
+}
+
 /** Conecta los botones ES/EN de un contenedor; `rerender` vuelve a pintar la pantalla actual. */
 function bindLangSwitch(root, rerender) {
   root.querySelectorAll('.lang-switch [data-lang]').forEach((b) =>
@@ -78,6 +92,7 @@ function homeScreen() {
           </div>` : ''}
         </div>
       </main>
+      <footer class="support-footer">${coffeeLinkHtml()}</footer>
     </div>`;
 
   app.querySelector('[data-act="start"]').addEventListener('click', () => {
@@ -220,7 +235,10 @@ function mapScreen({ keepScroll = false } = {}) {
         </div>
       </div>
       <div class="worlds">${WORLDS.map((w) => worldHtml(u, w, cur)).join('')}</div>
-      <p class="map-end">${t('moreWorlds')}</p>
+      <footer class="map-end support-footer">
+        <p>${t('moreWorlds')}</p>
+        ${coffeeLinkHtml()}
+      </footer>
     </div>`;
 
   app.querySelector('[data-act="users"]').addEventListener('click', () => go(usersScreen, mapScreen));
@@ -369,6 +387,7 @@ function resultsScreen(level, r, info) {
           <button class="btn ${canNext && r.completed ? 'ghost' : 'primary'}" data-act="retry">${t('retry')}</button>
           ${canNext && r.completed ? `<button class="btn primary" data-act="next" autofocus>${t('next')}</button>` : ''}
         </div>
+        <footer class="support-footer">${coffeeLinkHtml()}</footer>
       </div>
     </div>`;
 
@@ -433,6 +452,10 @@ function settingsDialog() {
           <button type="button" class="btn danger small" data-act="reset">${t('resetProgress')}</button>
           <button type="button" class="btn danger small" data-act="delete">${t('deletePlayer')}</button>
         </div>
+      </section>
+      <section>
+        <h2>${t('supportSolon')}</h2>
+        ${coffeeLinkHtml()}
       </section>`,
     buttons: [{ label: t('done'), value: 'ok', cls: 'primary' }],
     onMount(d) {
