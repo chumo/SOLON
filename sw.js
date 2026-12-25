@@ -1,5 +1,5 @@
 // Network-first con caché de respaldo: la app sigue funcionando sin conexión.
-const CACHE = 'solon-v5';
+const CACHE = 'solon-v6';
 const ASSETS = [
   './', 'index.html', 'css/styles.css', 'icon.svg', 'manifest.webmanifest',
   'js/main.js', 'js/game.js', 'js/levels.js', 'js/music.js', 'js/staff.js', 'js/pad.js',

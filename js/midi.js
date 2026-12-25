@@ -2,11 +2,13 @@ const noteListeners = new Set();
 const statusListeners = new Set();
 let access = null;
 let pending = null;
+const ports = new Map();
 
 export const status = {
   supported: typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator,
   enabled: false,
   inputs: [],
+  openFailed: false,
   error: null,
 };
 
@@ -24,17 +26,53 @@ export function onStatus(fn) {
 }
 
 function handle(e) {
-  const [st, note, vel] = e.data;
-  if ((st & 0xf0) === 0x90 && vel > 0) noteListeners.forEach((fn) => fn(note, vel));
+  const data = e.data;
+  if (!data || (data[0] & 0xf0) !== 0x90) return;
+  const note = Number(data[1]);
+  const vel = Number(data[2]);
+  if (Number.isInteger(note) && note >= 0 && note <= 127 && vel > 0) {
+    noteListeners.forEach((fn) => fn(note, vel));
+  }
 }
 
-function refresh() {
-  status.inputs = [];
-  access.inputs.forEach((input) => {
-    input.onmidimessage = handle;
-    if (input.state === 'connected') status.inputs.push(input.name || 'Teclado MIDI');
-  });
+function reportPorts() {
+  const entries = [...ports.values()];
+  status.inputs = entries.filter((entry) => entry.ready).map((entry) => entry.input.name || 'MIDI');
+  status.openFailed = entries.some((entry) => entry.failed);
   emit();
+}
+
+function refresh(retry = false) {
+  const connected = new Set();
+  access.inputs.forEach((input) => {
+    if (input.state !== 'disconnected') connected.add(input);
+  });
+  for (const [input, entry] of ports) {
+    if (!connected.has(input) || (retry && entry.failed)) {
+      entry.detach();
+      ports.delete(input);
+    }
+  }
+  for (const input of connected) {
+    if (ports.has(input)) continue;
+    const entry = { input, ready: false, failed: false };
+    ports.set(input, entry);
+    if (typeof input.addEventListener === 'function') {
+      entry.detach = () => input.removeEventListener('midimessage', handle);
+      input.addEventListener('midimessage', handle);
+    } else {
+      entry.detach = () => { input.onmidimessage = null; };
+      input.onmidimessage = handle;
+    }
+    Promise.resolve().then(() => input.open?.()).then(() => {
+      entry.ready = true;
+    }, () => {
+      entry.failed = true;
+    }).then(() => {
+      if (ports.get(input) === entry) reportPorts();
+    });
+  }
+  reportPorts();
 }
 
 // La entrada directa a una partida no interrumpe al jugador para pedir permiso.
@@ -50,6 +88,10 @@ export async function restoreAccess() {
 
 export function init() {
   if (!status.supported) return Promise.resolve(status);
+  if (access) {
+    refresh(true);
+    return Promise.resolve(status);
+  }
   if (pending) return pending;
   pending = navigator
     .requestMIDIAccess({ sysex: false })
@@ -57,7 +99,7 @@ export function init() {
       access = a;
       status.enabled = true;
       status.error = null;
-      access.onstatechange = refresh;
+      access.onstatechange = () => refresh();
       refresh();
       return status;
     })

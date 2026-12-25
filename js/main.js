@@ -417,6 +417,7 @@ function settingsDialog() {
   const name = playerName(u);
   const s = u.settings;
   let offStatus = null;
+  let offNote = null;
   let reopen = false;
   modal({
     title: `⚙️ ${t('settings')}`,
@@ -438,6 +439,7 @@ function settingsDialog() {
       <section>
         <h2>${t('midiKeyboard')}</h2>
         <p class="midi-status">${t('checking')}</p>
+        <p class="midi-test muted" role="status" hidden></p>
         <button type="button" class="btn ghost small" data-act="midi">${t('connectMidi')}</button>
       </section>
       <section>
@@ -472,11 +474,19 @@ function settingsDialog() {
       });
       const statusEl = d.querySelector('.midi-status');
       const midiBtn = d.querySelector('[data-act="midi"]');
+      const test = d.querySelector('.midi-test');
+      test.textContent = t('midiTest');
+      offNote = midi.onNote((note) => {
+        test.textContent = t('midiReceived', { note });
+      });
       offStatus = midi.onStatus((st) => {
-        midiBtn.hidden = !st.supported || st.enabled;
+        test.hidden = !st.inputs.length;
+        if (test.hidden) test.textContent = t('midiTest');
+        midiBtn.hidden = !st.supported || (st.enabled && !st.openFailed);
         if (!st.supported) statusEl.textContent = t('midiUnsupported');
         else if (st.error) statusEl.textContent = t('midiError', { err: st.error });
         else if (!st.enabled) statusEl.textContent = t('midiOff');
+        else if (!st.inputs.length && st.openFailed) statusEl.textContent = t('midiOpenFailed');
         else if (!st.inputs.length) statusEl.textContent = t('midiNone');
         else statusEl.innerHTML = t('midiOn', { list: st.inputs.map(esc).join(', ') });
       });
@@ -528,6 +538,7 @@ function settingsDialog() {
     },
   }).then(() => {
     offStatus?.();
+    offNote?.();
     if (document.querySelector('.map-screen')) go(mapScreen, { keepScroll: true });
     if (reopen) settingsDialog();
   });
