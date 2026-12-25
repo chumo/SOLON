@@ -486,9 +486,11 @@ function settingsDialog() {
         if (!st.supported) statusEl.textContent = t('midiUnsupported');
         else if (st.error) statusEl.textContent = t('midiError', { err: st.error });
         else if (!st.enabled) statusEl.textContent = t('midiOff');
-        else if (!st.inputs.length && st.openFailed) statusEl.textContent = t('midiOpenFailed');
-        else if (!st.inputs.length) statusEl.textContent = t('midiNone');
-        else statusEl.innerHTML = t('midiOn', { list: st.inputs.map(esc).join(', ') });
+        else {
+          statusEl.innerHTML = st.inputs.length ? t('midiOn', { list: st.inputs.map(esc).join(', ') }) : '';
+          if (st.openFailed) statusEl.append(` ${t('midiOpenFailed')}`);
+          else if (!st.inputs.length) statusEl.textContent = t('midiNone');
+        }
       });
       midiBtn.addEventListener('click', () => midi.init());
       d.querySelector('[data-act="export"]').addEventListener('click', () => {
